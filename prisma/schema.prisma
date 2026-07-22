@@ -1,0 +1,212 @@
+// Campus Vault - Database Schema
+// PostgreSQL via Prisma ORM
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  STUDENT
+}
+
+enum Permission {
+  VIEW
+  DOWNLOAD
+  EDIT
+}
+
+enum FileStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model User {
+  id                String   @id @default(cuid())
+  name              String
+  email             String   @unique
+  password          String
+  role              Role     @default(STUDENT)
+  courseOrClass     String?
+  avatarUrl         String?
+  storageUsedBytes  BigInt   @default(0)
+  storageLimitBytes BigInt   @default(2147483648) // 2GB default
+  isActive          Boolean  @default(true)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  // Auth
+  resetToken        String?
+  resetTokenExpiry  DateTime?
+  emailVerified     DateTime?
+
+  // Relations
+  files             File[]          @relation("UploadedBy")
+  folders           Folder[]        @relation("FolderOwner")
+  sharedByMe        SharedFile[]    @relation("SharedByUser")
+  sharedWithMe      SharedFile[]    @relation("SharedWithUser")
+  activityLogs      ActivityLog[]
+  favorites         Favorite[]
+  recentlyViewed    RecentlyViewed[]
+  fileVersions      FileVersion[]
+
+  @@index([email])
+  @@map("users")
+}
+
+model Category {
+  id          String   @id @default(cuid())
+  name        String   @unique // e.g. "Lecture Notes", "Assignments", "Past Questions"
+  description String?
+  icon        String?  // icon key for UI
+  createdAt   DateTime @default(now())
+
+  files       File[]
+
+  @@map("categories")
+}
+
+model Folder {
+  id          String    @id @default(cuid())
+  name        String
+  courseCode  String?   // course-based folders, e.g. "CSC 401"
+  parentId    String?
+  parent      Folder?   @relation("FolderTree", fields: [parentId], references: [id], onDelete: Cascade)
+  children    Folder[]  @relation("FolderTree")
+
+  ownerId     String
+  owner       User      @relation("FolderOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  files       File[]
+
+  @@index([ownerId])
+  @@map("folders")
+}
+
+model File {
+  id            String     @id @default(cuid())
+  name          String
+  originalName  String
+  description   String?
+  blobUrl       String     // Vercel Blob storage URL
+  blobPathname  String     // pathname/key in blob store, needed for delete
+  mimeType      String
+  size          BigInt     // bytes
+  tags          String[]   @default([])
+  status        FileStatus @default(APPROVED)
+  downloadCount Int        @default(0)
+  viewCount     Int        @default(0)
+
+  uploadedById  String
+  uploadedBy    User       @relation("UploadedBy", fields: [uploadedById], references: [id], onDelete: Cascade)
+
+  folderId      String?
+  folder        Folder?    @relation(fields: [folderId], references: [id], onDelete: SetNull)
+
+  categoryId    String?
+  category      Category?  @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+
+  sharedWith    SharedFile[]
+  versions      FileVersion[]
+  favoritedBy   Favorite[]
+  viewedBy      RecentlyViewed[]
+  activityLogs  ActivityLog[]
+
+  @@index([uploadedById])
+  @@index([folderId])
+  @@index([categoryId])
+  @@index([status])
+  @@map("files")
+}
+
+model FileVersion {
+  id           String   @id @default(cuid())
+  fileId       String
+  file         File     @relation(fields: [fileId], references: [id], onDelete: Cascade)
+  versionNo    Int
+  blobUrl      String
+  blobPathname String
+  size         BigInt
+  uploadedById String
+  uploadedBy   User     @relation(fields: [uploadedById], references: [id], onDelete: Cascade)
+  createdAt    DateTime @default(now())
+
+  @@index([fileId])
+  @@map("file_versions")
+}
+
+model SharedFile {
+  id            String     @id @default(cuid())
+  fileId        String
+  file          File       @relation(fields: [fileId], references: [id], onDelete: Cascade)
+
+  sharedById    String
+  sharedBy      User       @relation("SharedByUser", fields: [sharedById], references: [id], onDelete: Cascade)
+
+  sharedWithId  String?    // null when shared via public link instead of a specific user
+  sharedWith    User?      @relation("SharedWithUser", fields: [sharedWithId], references: [id], onDelete: Cascade)
+
+  permission    Permission @default(VIEW)
+  shareToken    String?    @unique // for public shareable links
+  expiresAt     DateTime?
+  revoked       Boolean    @default(false)
+
+  createdAt     DateTime   @default(now())
+
+  @@index([fileId])
+  @@index([sharedWithId])
+  @@index([shareToken])
+  @@map("shared_files")
+}
+
+model ActivityLog {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  fileId    String?
+  file      File?    @relation(fields: [fileId], references: [id], onDelete: SetNull)
+  action    String   // UPLOAD, DOWNLOAD, DELETE, RENAME, SHARE, REVOKE, LOGIN, etc.
+  detail    String?
+  ipAddress String?
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([action])
+  @@map("activity_logs")
+}
+
+model Favorite {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  fileId    String
+  file      File     @relation(fields: [fileId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, fileId])
+  @@map("favorites")
+}
+
+model RecentlyViewed {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  fileId    String
+  file      File     @relation(fields: [fileId], references: [id], onDelete: Cascade)
+  viewedAt  DateTime @default(now())
+
+  @@unique([userId, fileId])
+  @@map("recently_viewed")
+}

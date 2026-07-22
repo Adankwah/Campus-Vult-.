@@ -1,0 +1,54 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg: 255 255 255;
+  --bg-secondary: 249 250 251;
+  --text: 17 24 39;
+  --text-secondary: 107 114 128;
+  --border: 229 231 235;
+}
+
+.dark {
+  --bg: 15 18 25;
+  --bg-secondary: 24 28 38;
+  --text: 243 244 246;
+  --text-secondary: 156 163 175;
+  --border: 39 44 56;
+}
+
+body {
+  background-color: rgb(var(--bg));
+  color: rgb(var(--text));
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-thumb { background: rgb(var(--border)); border-radius: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+
+.card {
+  background-color: rgb(var(--bg));
+  border: 1px solid rgb(var(--border));
+  border-radius: 0.75rem;
+}
+
+.input {
+  @apply w-full rounded-lg border px-3 py-2.5 text-sm outline-none transition;
+  background-color: rgb(var(--bg));
+  border-color: rgb(var(--border));
+  color: rgb(var(--text));
+}
+.input:focus {
+  @apply ring-2 ring-primary-500 border-primary-500;
+}
+
+.btn-primary {
+  @apply inline-flex items-center justify-center gap-2 rounded-lg bg-primary-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed;
+}
+.btn-secondary {
+  @apply inline-flex items-center justify-center gap-2 rounded-lg border px-4 py-2.5 text-sm font-medium transition;
+  border-color: rgb(var(--border));
+}
+.btn-secondary:hover { background-color: rgb(var(--bg-secondary)); }
